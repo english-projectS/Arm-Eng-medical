@@ -7,6 +7,7 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const finePointer = window.matchMedia("(pointer: fine)").matches;
+  const isMobile = window.matchMedia("(max-width: 768px)").matches || !finePointer;
 
   const hexToRgb = (hex) => {
     const value = hex.replace("#", "");
@@ -156,7 +157,7 @@
   };
 
   const initWebGL = () => {
-    if (!canvas) return;
+    if (!canvas || isMobile) return;
     try {
       gl = canvas.getContext("webgl", {
         alpha: false,
@@ -674,10 +675,11 @@
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     updateCursor(dt);
-    if (frameSkip++ % 2 === 0) renderWebGL(now, dt);
+    if (!isMobile && frameSkip++ % 2 === 0) renderWebGL(now, dt);
     if (AudioEngine.playing) updateVisualizer();
   };
 
+  if (isMobile && canvas) canvas.style.display = "none";
   /* ——— start ——— */
   initWebGL();
   updateScroll();
