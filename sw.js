@@ -1,6 +1,6 @@
 /* Offline cache for the English–Armenian medical dictionary.
-   Bump VERSION whenever index.html changes so installed copies refresh. */
-const VERSION="med-dict-v1";
+   Pages: network first (4 s timeout), cached copy when offline. Bump VERSION when the file list changes. */
+const VERSION="med-dict-v2";
 const CORE=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 
 self.addEventListener("install",e=>{
@@ -13,16 +13,17 @@ self.addEventListener("fetch",e=>{
   const req=e.request;
   if(req.method!=="GET")return;
   const url=new URL(req.url);
-  /* pages: network first, fall back to the cached copy when offline */
   if(req.mode==="navigate"){
-    e.respondWith(fetch(req).then(r=>{const copy=r.clone();caches.open(VERSION).then(c=>c.put("index.html",copy));return r})
-      .catch(()=>caches.match("index.html").then(r=>r||caches.match("./"))));
+    e.respondWith(
+      new Promise((res,rej)=>{const t=setTimeout(rej,4000);fetch(req).then(r=>{clearTimeout(t);res(r)},err=>{clearTimeout(t);rej(err)})})
+        .then(r=>{if(r.ok&&!r.redirected){const copy=r.clone();caches.open(VERSION).then(c=>c.put("index.html",copy))}return r})
+        .catch(()=>caches.match("index.html").then(r=>r||caches.match("./")).then(r=>r||Response.error()))
+    );
     return;
   }
-  /* everything else (own files, Google Fonts): cached copy first, refreshed in the background */
-  if(url.origin===location.origin||/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)){
+  if(url.origin===location.origin||/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)){
     e.respondWith(caches.match(req).then(hit=>{
-      const net=fetch(req).then(r=>{if(r&&(r.ok||r.type==="opaque")){const copy=r.clone();caches.open(VERSION).then(c=>c.put(req,copy))}return r}).catch(()=>hit);
+      const net=fetch(req).then(r=>{if(r&&(r.ok||r.type==="opaque")){const copy=r.clone();caches.open(VERSION).then(c=>c.put(req,copy))}return r}).catch(()=>hit||Response.error());
       return hit||net;
     }));
   }
