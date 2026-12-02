@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Med Dictionary">
 <meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>English–Հայերեն Medical Dictionary</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -259,7 +260,7 @@ button,select,input,.flip{touch-action:manipulation}
 </style>
 </head>
 <body class="lock">
-<div id="intro"><div class="in-wrap"><div class="cross"></div>
+<div id="intro" role="button" tabindex="0" aria-label="Skip intro"><div class="in-wrap"><div class="cross"></div>
 <svg class="ecg" viewBox="0 0 600 100" preserveAspectRatio="none"><path d="M0 50 H150 L168 50 L186 22 L206 84 L228 6 L248 50 H300 L316 40 L332 50 H600"/></svg>
 <div class="t1">English → Հայերեն</div><h2 class="t2">Բժշկական բառարան</h2>
 <div class="num"><b id="n">0</b>words and phrases</div><div class="skip">Tap to skip</div></div></div>
@@ -285,7 +286,7 @@ button,select,input,.flip{touch-action:manipulation}
 <ul class="grid" id="savedlist"></ul></section>
 <footer>A study dictionary, not a source of medical advice.<br>Some terms may have other professional equivalents.</footer>
 </main>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* safety: the intro can never get stuck */
 setTimeout(function(){var i=document.getElementById("intro");if(i){i.classList.add("out");document.getElementById("main").classList.add("show");document.body.classList.remove("lock")}},6000);
@@ -700,8 +701,8 @@ $("#body").onkeydown=e=>{if(e.key!=="Enter"&&e.key!==" ")return;const g=e.target
 function boom(){}
 let mode="quiz",dir=0,lcat=-1,streak=0,best=+ls.get("best")||0,lastId=-1,tok=0;
 let srs={},st={day:"",n:0,streak:0,last:""};
-try{srs=JSON.parse(ls.get("srs")||"{}")}catch(e){}
-try{Object.assign(st,JSON.parse(ls.get("st")||"{}"))}catch(e){}
+try{const v=JSON.parse(ls.get("srs")||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))srs=v}catch(e){}
+try{const v=JSON.parse(ls.get("st")||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))Object.assign(st,v)}catch(e){}
 const GOAL=20,INT=[0,1,2,4,8,16];            /* Leitner boxes: days until the word is due again */
 const dayStr=d=>{d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const yest=()=>dayStr(new Date(Date.now()-864e5));
@@ -726,7 +727,7 @@ function pickWord(){
  let list;
  if(due.length&&(!fresh.length||Math.random()<.6))list=due;
  else if(fresh.length)list=fresh;
- else{const m=Math.min(...pool.map(w=>srs[w.id].b));list=pool.filter(w=>srs[w.id].b===m&&other(w))}
+ else{const m=Math.min(...pool.map(w=>(srs[w.id]||{b:0}).b));list=pool.filter(w=>(srs[w.id]||{b:0}).b===m&&other(w))}
  return rnd(list.length?list:pool)}
 function stats(){
  const pool=learnPool(),now=Date.now(),today=st.day===dayStr()?st.n:0;
@@ -778,7 +779,7 @@ const nz=s=>s.toLowerCase().replace(/\(.*?\)/g," ").replace(/[^a-z0-9' \-]/g,"")
 function typing(){
  const w=pickWord();if(!w)return empty();lastId=w.id;
  const my=++tok,okSet=new Set(WORDS.filter(x=>x.hy===w.hy).map(x=>nz(x.en)));
- $("#learn").innerHTML=`<div class="stats"><div>🔥 In a row: ${streak}</div><span>Best: ${best}</span></div><div class="qcard"><small>TYPE THE ENGLISH WORD</small><div class="qw" lang="hy">${esc(w.hy)}</div></div><form id="tf" autocomplete="off"><input class="typein" id="ti" aria-label="English word" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="English…"><div class="two"><button type="button" class="opt" id="hint">💡 Hint</button><button class="opt" id="chk" type="submit">Check</button></div></form><div class="fb" id="fb"></div>`;
+ $("#learn").innerHTML=`<div class="stats"><div>🔥 In a row: ${streak}</div><span>Best: ${best}</span></div><div class="qcard"><small>TYPE THE ENGLISH WORD</small><div class="qw" lang="hy">${esc(w.hy)}</div></div><form id="tf" autocomplete="off"><input class="typein" id="ti" aria-label="English word" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="English…"><div class="two"><button type="button" class="opt" id="hint">💡 Hint</button><button class="opt" id="chk" type="submit">Check</button></div></form><div class="fb" id="fb" role="status" aria-live="polite"></div>`;
  const ti=$("#ti"),fb=$("#fb");let done=false;
  setTimeout(()=>{try{ti.focus({preventScroll:true})}catch(e){}},50);
  $("#hint").onclick=()=>{fb.textContent=w.en[0]+w.en.slice(1).replace(/[A-Za-z0-9]/g,"•");ti.focus()};
@@ -847,10 +848,20 @@ $("#imFile").onchange=e=>{
  const f=e.target.files[0];e.target.value="";if(!f)return;
  f.text().then(t=>{
   const d=JSON.parse(t);if(!d||d.v!==1)throw 0;let a=0,b=0;
-  (d.saved||[]).forEach(k=>{const id=KEYMAP.get(k);if(id!==undefined&&!fav.has(id)){fav.add(id);a++}});
-  Object.keys(d.srs||{}).forEach(k=>{const id=KEYMAP.get(k),s=d.srs[k];if(id===undefined||!s)return;const c=srs[id];if(!c||(s.b||0)>c.b){srs[id]={b:s.b|0,w:s.w|0,d:+s.d||0};b++}});
-  if(d.best>best){best=d.best;ls.set("best",best)}
-  saveFav();ls.set("srs",JSON.stringify(srs));renderSaved();toast("Restored: "+a+" saved, "+b+" progress entries")
+   (Array.isArray(d.saved)?d.saved:[]).forEach(k=>{const id=KEYMAP.get(k);if(id!==undefined&&!fav.has(id)){fav.add(id);a++}});
+   Object.keys(d.srs&&typeof d.srs==="object"?d.srs:{}).forEach(k=>{const id=KEYMAP.get(k),s=d.srs[k];if(id===undefined||!s||typeof s!=="object")return;const c=srs[id];if(!c||(s.b||0)>c.b){srs[id]={b:s.b|0,w:s.w|0,d:+s.d||0};b++}});
+   if(+d.best>best){best=+d.best;ls.set("best",best)}
+   if(d.st&&typeof d.st==="object"){
+    const isDay=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+    if(isDay(d.st.day))st.day=d.st.day;
+    if(Number.isFinite(+d.st.n))st.n=Math.max(0,+d.st.n|0);
+    if(Number.isFinite(+d.st.streak))st.streak=Math.max(0,+d.st.streak|0);
+    if(isDay(d.st.last))st.last=d.st.last;
+    ls.set("st",JSON.stringify(st))}
+   saveFav();ls.set("srs",JSON.stringify(srs));
+   $$("[data-fav]").forEach(x=>{const id=+x.dataset.fav;x.classList.toggle("on",fav.has(id));x.setAttribute("aria-pressed",fav.has(id))});
+   renderSaved();render(true);if(view==="learn")stats();
+   toast("Restored: "+a+" saved, "+b+" progress entries")
  }).catch(()=>toast("That file is not a valid backup"))};
 
 /* ---------- tabs ---------- */
@@ -882,7 +893,9 @@ addEventListener("hashchange",fromHash);
 /* ---------- intro ---------- */
 const intro=$("#intro");let done=false;
 function finish(){if(done)return;done=true;intro.classList.add("out");$("#main").classList.add("show");document.body.classList.remove("lock");setTimeout(()=>intro.remove(),1100)}
-intro.onclick=finish;setTimeout(finish,3800);
+intro.onclick=finish;
+intro.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "||e.key==="Escape"){e.preventDefault();finish()}});
+setTimeout(finish,3800);
 (function(){const T=WORDS.length+PHF.length+WP.length+AB.length,t0=performance.now(),el=$("#n");
  (function s(now){const p=Math.min((now-t0-600)/1700,1);el.textContent=p<1?Math.round(T*(p<0?0:1-Math.pow(1-p,3))):T;if(p<1&&!done)requestAnimationFrame(s);else el.textContent=T})(t0)})();
 

@@ -1,6 +1,6 @@
 /* Offline cache for the English–Armenian medical dictionary.
    Pages: network first (4 s timeout), cached copy when offline. Bump VERSION when the file list changes. */
-const VERSION="med-dict-v2";
+const VERSION="med-dict-v3";
 const CORE=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 
 self.addEventListener("install",e=>{
